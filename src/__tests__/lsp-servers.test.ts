@@ -5,7 +5,7 @@ describe('LSP Server Configurations', () => {
   const serverKeys = Object.keys(LSP_SERVERS);
 
   it('should have 19 configured servers', () => {
-    expect(serverKeys).toHaveLength(19);
+    expect(serverKeys).toHaveLength(20);
   });
 
   it.each(serverKeys)('server "%s" should have valid config', (key) => {
@@ -66,6 +66,10 @@ describe('getServerForFile', () => {
     ['defs.vh', 'Verible Verilog Language Server'],
     ['top.sv', 'Verible Verilog Language Server'],
     ['pkg.svh', 'Verible Verilog Language Server'],
+    ['main.f90', 'fortls (Fortran Language Server)'],
+    ['solver.F90', 'fortls (Fortran Language Server)'],
+    ['module.f', 'fortls (Fortran Language Server)'],
+    ['header.for', 'fortls (Fortran Language Server)'],
   ];
 
   it.each(cases)('should resolve "%s" to "%s"', (file, expectedName) => {
@@ -120,6 +124,8 @@ describe('getServerForLanguage', () => {
     ['systemverilog', 'Verible Verilog Language Server'],
     ['sv', 'Verible Verilog Language Server'],
     ['v', 'Verible Verilog Language Server'],
+    ['fortran', 'fortls (Fortran Language Server)'],
+    ['f90', 'fortls (Fortran Language Server)'],
   ];
 
   it.each(cases)('should resolve language "%s" to "%s"', (lang, expectedName) => {
