@@ -4,7 +4,7 @@ import { LSP_SERVERS, getServerForFile, getServerForLanguage } from '../tools/ls
 describe('LSP Server Configurations', () => {
   const serverKeys = Object.keys(LSP_SERVERS);
 
-  it('should have 19 configured servers', () => {
+  it('should have 20 configured servers', () => {
     expect(serverKeys).toHaveLength(20);
   });
 
