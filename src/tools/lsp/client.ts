@@ -566,7 +566,13 @@ export class LspClient {
       'exs': 'elixir',
       'heex': 'elixir',
       'eex': 'elixir',
-      'cs': 'csharp'
+      'cs': 'csharp',
+      'f': 'fortran',
+      'for': 'fortran',
+      'f90': 'fortran',
+      'f95': 'fortran',
+      'f03': 'fortran',
+      'f08': 'fortran'
     };
     return langMap[ext] || ext;
   }
