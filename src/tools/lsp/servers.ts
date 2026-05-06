@@ -156,6 +156,14 @@ export const LSP_SERVERS: Record<string, LspServerConfig> = {
     args: ['--rules_config_search'],
     extensions: ['.v', '.vh', '.sv', '.svh'],
     installHint: 'Download from https://github.com/chipsalliance/verible/releases'
+  },
+  fortran: {
+    name: 'fortls (Fortran Language Server)',
+    command: 'fortls',
+    args: [],
+    extensions: ['.f', '.for', '.f90', '.f95', '.f03', '.f08',
+                 '.F', '.FOR', '.F90', '.F95'],
+    installHint: 'pip install fortls (or: uv tool install fortls)'
   }
 };
 
@@ -243,7 +251,13 @@ export function getServerForLanguage(language: string): LspServerConfig | null {
     'verilog': 'verilog',
     'systemverilog': 'verilog',
     'sv': 'verilog',
-    'v': 'verilog'
+    'v': 'verilog',
+    'fortran': 'fortran',
+    'f': 'fortran',
+    'f90': 'fortran',
+    'f95': 'fortran',
+    'f03': 'fortran',
+    'f08': 'fortran'
   };
 
   const serverKey = langMap[language.toLowerCase()];
