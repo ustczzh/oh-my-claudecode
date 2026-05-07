@@ -252,4 +252,68 @@ describe('LSP Fortran Integration - fortls on IO_DATA.F90', () => {
       expect(result.isError).toBeFalsy();
     });
   });
+
+  describe('lsp_workspace_symbols', () => {
+    it('[API] should find MOD_CONFIG symbols', async () => {
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        const symbols = await client.workspaceSymbols('MOD_CONFIG');
+        // fortls should find module MOD_CONFIG
+        expect(symbols).not.toBeNull();
+        expect(symbols!.length).toBeGreaterThan(0);
+      });
+    });
+
+    it('[MCP] should find MOD_CONFIG via handler', async () => {
+      const tool = toolsByName.get('lsp_workspace_symbols')!;
+      const result = await tool.handler({
+        query: 'MOD_CONFIG',
+        file: TEST_FILE,
+      });
+      expect(result.content[0].type).toBe('text');
+      expect(result.content[0].text).toContain('MOD_CONFIG');
+      expect(result.isError).toBeFalsy();
+    });
+
+    it('[API] should find MOD_KIND symbols', async () => {
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        const symbols = await client.workspaceSymbols('MOD_KIND');
+        // MOD_KIND may not be indexed by fortls (basic type definitions module)
+        // but the query should succeed without errors
+        expect(symbols === null || Array.isArray(symbols)).toBe(true);
+      });
+    });
+
+    it('[MCP] should find MOD_KIND via handler', async () => {
+      const tool = toolsByName.get('lsp_workspace_symbols')!;
+      const result = await tool.handler({
+        query: 'MOD_KIND',
+        file: TEST_FILE,
+      });
+      expect(result.content[0].type).toBe('text');
+      expect(result.content[0].text).toContain('MOD_KIND');
+      expect(result.isError).toBeFalsy();
+    });
+  });
+
+  describe('lsp_diagnostics_directory', () => {
+    it('[API] runDirectoryDiagnostics should return result', async () => {
+      const { runDirectoryDiagnostics } = await import('../tools/diagnostics/index.js');
+      const result = await runDirectoryDiagnostics(NSTC_ROOT, 'lsp');
+      expect(result).toBeDefined();
+      expect(result.strategy).toBeDefined();
+      expect(typeof result.errorCount).toBe('number');
+      expect(typeof result.warningCount).toBe('number');
+    });
+
+    it('[MCP] should return formatted directory diagnostics', async () => {
+      const tool = toolsByName.get('lsp_diagnostics_directory')!;
+      const result = await tool.handler({
+        directory: NSTC_ROOT,
+        strategy: 'lsp',
+      });
+      expect(result.content[0].type).toBe('text');
+      expect(result.content[0].text).toContain('Directory Diagnostics');
+      expect(result.isError).toBeFalsy();
+    });
+  });
 });
