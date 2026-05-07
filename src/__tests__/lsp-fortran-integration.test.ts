@@ -65,4 +65,53 @@ describe('LSP Fortran Integration - fortls on IO_DATA.F90', () => {
       expect(result.isError).toBeFalsy();
     });
   });
+
+  describe('lsp_document_symbols', () => {
+    it('[API] should return non-empty symbol list', async () => {
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        const symbols = await client.documentSymbols(TEST_FILE);
+        expect(symbols).not.toBeNull();
+        expect(symbols!.length).toBeGreaterThan(0);
+        // Verify first symbol has expected properties
+        const first = symbols![0];
+        expect(first.name).toBeTruthy();
+        if ('range' in first) {
+          expect(first.range.start.line).toBeGreaterThanOrEqual(0);
+        }
+      });
+    });
+
+    it('[MCP] should return formatted symbol outline', async () => {
+      const tool = toolsByName.get('lsp_document_symbols')!;
+      const result = await tool.handler({ file: TEST_FILE });
+      expect(result.content[0].type).toBe('text');
+      expect(result.content[0].text).toBeTruthy();
+      expect(result.isError).toBeFalsy();
+    });
+  });
+
+  describe('lsp_diagnostics', () => {
+    it('[API] should return diagnostics array', async () => {
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        // Open doc first, then get diagnostics
+        await client.openDocument(TEST_FILE);
+        let diags: any[];
+        if (client.supportsPullDiagnostics) {
+          diags = await client.pullDiagnostics(TEST_FILE);
+        } else {
+          await client.waitForDiagnostics(TEST_FILE, 30_000);
+          diags = client.getDiagnostics(TEST_FILE);
+        }
+        expect(Array.isArray(diags)).toBe(true);
+      });
+    });
+
+    it('[MCP] should return formatted diagnostics', async () => {
+      const tool = toolsByName.get('lsp_diagnostics')!;
+      const result = await tool.handler({ file: TEST_FILE });
+      expect(result.content[0].type).toBe('text');
+      expect(result.content[0].text).toBeTruthy();
+      expect(result.isError).toBeFalsy();
+    });
+  });
 });
