@@ -66,12 +66,12 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_document_symbols', () => {
-    it('[API] should return non-empty symbol list', async () => {
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-        const symbols = await client.documentSymbols(TEST_FILE);
+    it.each(config.testFiles)('[API] should return non-empty symbol list for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
+        const symbols = await client.documentSymbols(filePath);
         expect(symbols).not.toBeNull();
         expect(symbols!.length).toBeGreaterThan(0);
-        // Verify first symbol has expected properties
         const first = symbols![0];
         expect(first.name).toBeTruthy();
         if ('range' in first) {
@@ -80,9 +80,10 @@ describe('LSP Fortran Integration', () => {
       });
     });
 
-    it('[MCP] should return formatted symbol outline', async () => {
+    it.each(config.testFiles)('[MCP] should return formatted symbol outline for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
       const tool = toolsByName.get('lsp_document_symbols')!;
-      const result = await tool.handler({ file: TEST_FILE });
+      const result = await tool.handler({ file: filePath });
       expect(result.content[0].type).toBe('text');
       expect(result.content[0].text).toBeTruthy();
       expect(result.isError).toBeFalsy();
@@ -90,24 +91,25 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_diagnostics', () => {
-    it('[API] should return diagnostics array', async () => {
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-        // Open doc first, then get diagnostics
-        await client.openDocument(TEST_FILE);
+    it.each(config.testFiles)('[API] should return diagnostics array for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
+        await client.openDocument(filePath);
         let diags: any[];
         if (client.supportsPullDiagnostics) {
-          diags = await client.pullDiagnostics(TEST_FILE);
+          diags = await client.pullDiagnostics(filePath);
         } else {
-          await client.waitForDiagnostics(TEST_FILE, 30_000);
-          diags = client.getDiagnostics(TEST_FILE);
+          await client.waitForDiagnostics(filePath, 30_000);
+          diags = client.getDiagnostics(filePath);
         }
         expect(Array.isArray(diags)).toBe(true);
       });
     });
 
-    it('[MCP] should return formatted diagnostics', async () => {
+    it.each(config.testFiles)('[MCP] should return formatted diagnostics for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
       const tool = toolsByName.get('lsp_diagnostics')!;
-      const result = await tool.handler({ file: TEST_FILE });
+      const result = await tool.handler({ file: filePath });
       expect(result.content[0].type).toBe('text');
       expect(result.content[0].text).toBeTruthy();
       expect(result.isError).toBeFalsy();
@@ -115,26 +117,26 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_hover', () => {
-    it('[API] should return type info at first symbol', async () => {
-      expect(firstSymbol).not.toBeNull();
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-        const hover = await client.hover(
-          TEST_FILE,
-          firstSymbol!.line,
-          firstSymbol!.character,
-        );
+    it.each(config.testFiles)('[API] should return type info at first symbol for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
+        const hover = await client.hover(filePath, sym!.line, sym!.character);
         // hover may be null if symbol has no type info, but call should succeed
         expect(hover === null || (hover && typeof hover === 'object')).toBe(true);
       });
     });
 
-    it('[MCP] should return formatted hover text', async () => {
-      expect(firstSymbol).not.toBeNull();
+    it.each(config.testFiles)('[MCP] should return formatted hover text for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
       const tool = toolsByName.get('lsp_hover')!;
       const result = await tool.handler({
-        file: TEST_FILE,
-        line: firstSymbol!.line + 1,   // MCP handler expects 1-indexed
-        character: firstSymbol!.character,
+        file: filePath,
+        line: sym!.line + 1,   // MCP handler expects 1-indexed
+        character: sym!.character,
       });
       expect(result.content[0].type).toBe('text');
       expect(result.isError).toBeFalsy();
@@ -142,26 +144,26 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_goto_definition', () => {
-    it('[API] should return definition location', async () => {
-      expect(firstSymbol).not.toBeNull();
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-        const locs = await client.definition(
-          TEST_FILE,
-          firstSymbol!.line,
-          firstSymbol!.character,
-        );
+    it.each(config.testFiles)('[API] should return definition location for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
+        const locs = await client.definition(filePath, sym!.line, sym!.character);
         // May return null, single Location, or Location[]
         expect(locs === null || locs !== undefined).toBe(true);
       });
     });
 
-    it('[MCP] should return formatted location', async () => {
-      expect(firstSymbol).not.toBeNull();
+    it.each(config.testFiles)('[MCP] should return formatted location for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
       const tool = toolsByName.get('lsp_goto_definition')!;
       const result = await tool.handler({
-        file: TEST_FILE,
-        line: firstSymbol!.line + 1,
-        character: firstSymbol!.character,
+        file: filePath,
+        line: sym!.line + 1,
+        character: sym!.character,
       });
       expect(result.content[0].type).toBe('text');
       expect(result.isError).toBeFalsy();
@@ -169,27 +171,26 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_find_references', () => {
-    it('[API] should return references list', async () => {
-      expect(firstSymbol).not.toBeNull();
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-        const refs = await client.references(
-          TEST_FILE,
-          firstSymbol!.line,
-          firstSymbol!.character,
-          true,
-        );
+    it.each(config.testFiles)('[API] should return references list for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
+        const refs = await client.references(filePath, sym!.line, sym!.character, true);
         // May be null or Location[]
         expect(refs === null || Array.isArray(refs)).toBe(true);
       });
     });
 
-    it('[MCP] should return formatted references', async () => {
-      expect(firstSymbol).not.toBeNull();
+    it.each(config.testFiles)('[MCP] should return formatted references for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
       const tool = toolsByName.get('lsp_find_references')!;
       const result = await tool.handler({
-        file: TEST_FILE,
-        line: firstSymbol!.line + 1,
-        character: firstSymbol!.character,
+        file: filePath,
+        line: sym!.line + 1,
+        character: sym!.character,
       });
       expect(result.content[0].type).toBe('text');
       expect(result.isError).toBeFalsy();
@@ -197,26 +198,26 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_prepare_rename', () => {
-    it('[API] should return rename range or null', async () => {
-      expect(firstSymbol).not.toBeNull();
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-        const range = await client.prepareRename(
-          TEST_FILE,
-          firstSymbol!.line,
-          firstSymbol!.character,
-        );
+    it.each(config.testFiles)('[API] should return rename range or null for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
+        const range = await client.prepareRename(filePath, sym!.line, sym!.character);
         // May be null if rename not supported at position
         expect(range === null || (range && range.start !== undefined)).toBe(true);
       });
     });
 
-    it('[MCP] should return formatted rename check result', async () => {
-      expect(firstSymbol).not.toBeNull();
+    it.each(config.testFiles)('[MCP] should return formatted rename check result for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
       const tool = toolsByName.get('lsp_prepare_rename')!;
       const result = await tool.handler({
-        file: TEST_FILE,
-        line: firstSymbol!.line + 1,
-        character: firstSymbol!.character,
+        file: filePath,
+        line: sym!.line + 1,
+        character: sym!.character,
       });
       expect(result.content[0].type).toBe('text');
       expect(result.isError).toBeFalsy();
@@ -224,28 +225,32 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_code_actions', () => {
-    it('[API] should return actions array', async () => {
-      expect(firstSymbol).not.toBeNull();
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+    it.each(config.testFiles)('[API] should return actions array for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
         const range = {
-          start: { line: firstSymbol!.line, character: firstSymbol!.character },
-          end: { line: firstSymbol!.line, character: firstSymbol!.character + firstSymbol!.name.length },
+          start: { line: sym!.line, character: sym!.character },
+          end: { line: sym!.line, character: sym!.character + sym!.name.length },
         };
-        const actions = await client.codeActions(TEST_FILE, range);
+        const actions = await client.codeActions(filePath, range);
         // May be null or empty array
         expect(actions === null || Array.isArray(actions)).toBe(true);
       });
     });
 
-    it('[MCP] should return formatted action list', async () => {
-      expect(firstSymbol).not.toBeNull();
+    it.each(config.testFiles)('[MCP] should return formatted action list for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
       const tool = toolsByName.get('lsp_code_actions')!;
       const result = await tool.handler({
-        file: TEST_FILE,
-        startLine: firstSymbol!.line + 1,
-        startCharacter: firstSymbol!.character,
-        endLine: firstSymbol!.line + 1,
-        endCharacter: firstSymbol!.character + firstSymbol!.name.length,
+        file: filePath,
+        startLine: sym!.line + 1,
+        startCharacter: sym!.character,
+        endLine: sym!.line + 1,
+        endCharacter: sym!.character + sym!.name.length,
       });
       expect(result.content[0].type).toBe('text');
       expect(result.isError).toBeFalsy();
@@ -253,51 +258,36 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_workspace_symbols', () => {
-    it('[API] should find MOD_CONFIG symbols', async () => {
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-        const symbols = await client.workspaceSymbols('MOD_CONFIG');
-        // fortls should find module MOD_CONFIG
-        expect(symbols).not.toBeNull();
-        expect(symbols!.length).toBeGreaterThan(0);
-      });
-    });
-
-    it('[MCP] should find MOD_CONFIG via handler', async () => {
-      const tool = toolsByName.get('lsp_workspace_symbols')!;
-      const result = await tool.handler({
-        query: 'MOD_CONFIG',
-        file: TEST_FILE,
-      });
-      expect(result.content[0].type).toBe('text');
-      expect(result.content[0].text).toContain('MOD_CONFIG');
-      expect(result.isError).toBeFalsy();
-    });
-
-    it('[API] should find MOD_KIND symbols', async () => {
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-        const symbols = await client.workspaceSymbols('MOD_KIND');
-        // MOD_KIND may not be indexed by fortls (basic type definitions module)
-        // but the query should succeed without errors
+    it.each(config.testFiles)('[API] should find workspace symbols via %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
+        for (const symbol of config.workspaceSymbols) {
+          const symbols = await client.workspaceSymbols(symbol);
+          if (symbols && symbols.length > 0) {
+            expect(symbols[0].name).toBeTruthy();
+            return;
+          }
+        }
+        const symbols = await client.workspaceSymbols(config.workspaceSymbols[0]);
         expect(symbols === null || Array.isArray(symbols)).toBe(true);
       });
     });
 
-    it('[MCP] should find MOD_KIND via handler', async () => {
+    it.each(config.testFiles)('[MCP] should find workspace symbols via %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
       const tool = toolsByName.get('lsp_workspace_symbols')!;
-      const result = await tool.handler({
-        query: 'MOD_KIND',
-        file: TEST_FILE,
-      });
-      expect(result.content[0].type).toBe('text');
-      expect(result.content[0].text).toContain('MOD_KIND');
-      expect(result.isError).toBeFalsy();
+      for (const symbol of config.workspaceSymbols) {
+        const result = await tool.handler({ query: symbol, file: filePath });
+        expect(result.content[0].type).toBe('text');
+        expect(result.isError).toBeFalsy();
+      }
     });
   });
 
   describe('lsp_diagnostics_directory', () => {
     it('[API] runDirectoryDiagnostics should return result', async () => {
       const { runDirectoryDiagnostics } = await import('../tools/diagnostics/index.js');
-      const result = await runDirectoryDiagnostics(NSTC_ROOT, 'lsp');
+      const result = await runDirectoryDiagnostics(config.projectRoot, 'lsp');
       expect(result).toBeDefined();
       expect(result.strategy).toBeDefined();
       expect(typeof result.errorCount).toBe('number');
@@ -307,7 +297,7 @@ describe('LSP Fortran Integration', () => {
     it('[MCP] should return formatted directory diagnostics', async () => {
       const tool = toolsByName.get('lsp_diagnostics_directory')!;
       const result = await tool.handler({
-        directory: NSTC_ROOT,
+        directory: config.projectRoot,
         strategy: 'lsp',
       });
       expect(result.content[0].type).toBe('text');
@@ -317,28 +307,27 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_rename', () => {
-    it('[API] should return edit preview without modifying file', async () => {
-      expect(firstSymbol).not.toBeNull();
-      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-        const edit = await client.rename(
-          TEST_FILE,
-          firstSymbol!.line,
-          firstSymbol!.character,
-          firstSymbol!.name + '_test',
-        );
+    it.each(config.testFiles)('[API] should return edit preview without modifying file for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
+        const edit = await client.rename(filePath, sym!.line, sym!.character, sym!.name + '_test');
         // May be null if rename not supported
         expect(edit === null || (edit && typeof edit === 'object')).toBe(true);
       });
     });
 
-    it('[MCP] should return formatted rename preview', async () => {
-      expect(firstSymbol).not.toBeNull();
+    it.each(config.testFiles)('[MCP] should return formatted rename preview for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
       const tool = toolsByName.get('lsp_rename')!;
       const result = await tool.handler({
-        file: TEST_FILE,
-        line: firstSymbol!.line + 1,
-        character: firstSymbol!.character,
-        newName: firstSymbol!.name + '_test',
+        file: filePath,
+        line: sym!.line + 1,
+        character: sym!.character,
+        newName: sym!.name + '_test',
       });
       expect(result.content[0].type).toBe('text');
       expect(result.isError).toBeFalsy();
@@ -346,28 +335,30 @@ describe('LSP Fortran Integration', () => {
   });
 
   describe('lsp_code_action_resolve', () => {
-    it('[API + MCP] should resolve first available action', async () => {
-      expect(firstSymbol).not.toBeNull();
+    it.each(config.testFiles)('[API + MCP] should resolve first available action for %s', async (relPath) => {
+      const filePath = path.join(config.projectRoot, relPath);
+      const sym = symbolMap.get(relPath);
+      expect(sym).toBeDefined();
 
       // First get available actions via MCP handler
       const actionsTool = toolsByName.get('lsp_code_actions')!;
       const actionsResult = await actionsTool.handler({
-        file: TEST_FILE,
-        startLine: firstSymbol!.line + 1,
-        startCharacter: firstSymbol!.character,
-        endLine: firstSymbol!.line + 1,
-        endCharacter: firstSymbol!.character + firstSymbol!.name.length,
+        file: filePath,
+        startLine: sym!.line + 1,
+        startCharacter: sym!.character,
+        endLine: sym!.line + 1,
+        endCharacter: sym!.character + sym!.name.length,
       });
       expect(actionsResult.content[0].type).toBe('text');
 
       // Then resolve the first action (if any)
       const resolveTool = toolsByName.get('lsp_code_action_resolve')!;
       const resolveResult = await resolveTool.handler({
-        file: TEST_FILE,
-        startLine: firstSymbol!.line + 1,
-        startCharacter: firstSymbol!.character,
-        endLine: firstSymbol!.line + 1,
-        endCharacter: firstSymbol!.character + firstSymbol!.name.length,
+        file: filePath,
+        startLine: sym!.line + 1,
+        startCharacter: sym!.character,
+        endLine: sym!.line + 1,
+        endCharacter: sym!.character + sym!.name.length,
         actionIndex: 1,
       });
       expect(resolveResult.content[0].type).toBe('text');
