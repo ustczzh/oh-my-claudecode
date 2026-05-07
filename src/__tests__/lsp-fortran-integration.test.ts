@@ -12,33 +12,35 @@ interface SymbolPos {
   character: number;  // 0-indexed
 }
 
-describe('LSP Fortran Integration - fortls on IO_DATA.F90', () => {
-  let firstSymbol: SymbolPos | null = null;
+describe('LSP Fortran Integration', () => {
+  const symbolMap = new Map<string, SymbolPos>();
 
   beforeAll(async () => {
-    // Discover first symbol position for later tests
-    await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
-      const symbols = await client.documentSymbols(TEST_FILE);
-      expect(symbols).not.toBeNull();
-      expect(symbols!.length).toBeGreaterThan(0);
+    for (const relPath of config.testFiles) {
+      const filePath = path.join(config.projectRoot, relPath);
+      await lspClientManager.runWithClientLease(filePath, async (client) => {
+        const symbols = await client.documentSymbols(filePath);
+        expect(symbols).not.toBeNull();
+        expect(symbols!.length).toBeGreaterThan(0);
 
-      const first = symbols![0];
-      // DocumentSymbol has 'range', SymbolInformation has 'location'
-      if ('range' in first && first.range) {
-        firstSymbol = {
-          name: first.name,
-          line: first.range.start.line,
-          character: first.range.start.character,
-        };
-      } else if ('location' in first) {
-        firstSymbol = {
-          name: first.name,
-          line: first.location.range.start.line,
-          character: first.location.range.start.character,
-        };
-      }
-    });
-  }, 60_000);
+        const first = symbols![0];
+        // DocumentSymbol has 'range', SymbolInformation has 'location'
+        if ('range' in first && first.range) {
+          symbolMap.set(relPath, {
+            name: first.name,
+            line: first.range.start.line,
+            character: first.range.start.character,
+          });
+        } else if ('location' in first) {
+          symbolMap.set(relPath, {
+            name: first.name,
+            line: first.location.range.start.line,
+            character: first.location.range.start.character,
+          });
+        }
+      });
+    }
+  }, 60_000 * config.testFiles.length);
 
   afterAll(async () => {
     await disconnectAll();
