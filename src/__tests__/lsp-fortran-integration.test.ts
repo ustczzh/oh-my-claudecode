@@ -114,4 +114,86 @@ describe('LSP Fortran Integration - fortls on IO_DATA.F90', () => {
       expect(result.isError).toBeFalsy();
     });
   });
+
+  describe('lsp_hover', () => {
+    it('[API] should return type info at first symbol', async () => {
+      expect(firstSymbol).not.toBeNull();
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        const hover = await client.hover(
+          TEST_FILE,
+          firstSymbol!.line,
+          firstSymbol!.character,
+        );
+        // hover may be null if symbol has no type info, but call should succeed
+        expect(hover === null || (hover && typeof hover === 'object')).toBe(true);
+      });
+    });
+
+    it('[MCP] should return formatted hover text', async () => {
+      expect(firstSymbol).not.toBeNull();
+      const tool = toolsByName.get('lsp_hover')!;
+      const result = await tool.handler({
+        file: TEST_FILE,
+        line: firstSymbol!.line + 1,   // MCP handler expects 1-indexed
+        character: firstSymbol!.character,
+      });
+      expect(result.content[0].type).toBe('text');
+      expect(result.isError).toBeFalsy();
+    });
+  });
+
+  describe('lsp_goto_definition', () => {
+    it('[API] should return definition location', async () => {
+      expect(firstSymbol).not.toBeNull();
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        const locs = await client.definition(
+          TEST_FILE,
+          firstSymbol!.line,
+          firstSymbol!.character,
+        );
+        // May return null, single Location, or Location[]
+        expect(locs === null || locs !== undefined).toBe(true);
+      });
+    });
+
+    it('[MCP] should return formatted location', async () => {
+      expect(firstSymbol).not.toBeNull();
+      const tool = toolsByName.get('lsp_goto_definition')!;
+      const result = await tool.handler({
+        file: TEST_FILE,
+        line: firstSymbol!.line + 1,
+        character: firstSymbol!.character,
+      });
+      expect(result.content[0].type).toBe('text');
+      expect(result.isError).toBeFalsy();
+    });
+  });
+
+  describe('lsp_find_references', () => {
+    it('[API] should return references list', async () => {
+      expect(firstSymbol).not.toBeNull();
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        const refs = await client.references(
+          TEST_FILE,
+          firstSymbol!.line,
+          firstSymbol!.character,
+          true,
+        );
+        // May be null or Location[]
+        expect(refs === null || Array.isArray(refs)).toBe(true);
+      });
+    });
+
+    it('[MCP] should return formatted references', async () => {
+      expect(firstSymbol).not.toBeNull();
+      const tool = toolsByName.get('lsp_find_references')!;
+      const result = await tool.handler({
+        file: TEST_FILE,
+        line: firstSymbol!.line + 1,
+        character: firstSymbol!.character,
+      });
+      expect(result.content[0].type).toBe('text');
+      expect(result.isError).toBeFalsy();
+    });
+  });
 });
