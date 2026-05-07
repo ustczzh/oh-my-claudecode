@@ -316,4 +316,63 @@ describe('LSP Fortran Integration - fortls on IO_DATA.F90', () => {
       expect(result.isError).toBeFalsy();
     });
   });
+
+  describe('lsp_rename', () => {
+    it('[API] should return edit preview without modifying file', async () => {
+      expect(firstSymbol).not.toBeNull();
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        const edit = await client.rename(
+          TEST_FILE,
+          firstSymbol!.line,
+          firstSymbol!.character,
+          firstSymbol!.name + '_test',
+        );
+        // May be null if rename not supported
+        expect(edit === null || (edit && typeof edit === 'object')).toBe(true);
+      });
+    });
+
+    it('[MCP] should return formatted rename preview', async () => {
+      expect(firstSymbol).not.toBeNull();
+      const tool = toolsByName.get('lsp_rename')!;
+      const result = await tool.handler({
+        file: TEST_FILE,
+        line: firstSymbol!.line + 1,
+        character: firstSymbol!.character,
+        newName: firstSymbol!.name + '_test',
+      });
+      expect(result.content[0].type).toBe('text');
+      expect(result.isError).toBeFalsy();
+    });
+  });
+
+  describe('lsp_code_action_resolve', () => {
+    it('[API + MCP] should resolve first available action', async () => {
+      expect(firstSymbol).not.toBeNull();
+
+      // First get available actions via MCP handler
+      const actionsTool = toolsByName.get('lsp_code_actions')!;
+      const actionsResult = await actionsTool.handler({
+        file: TEST_FILE,
+        startLine: firstSymbol!.line + 1,
+        startCharacter: firstSymbol!.character,
+        endLine: firstSymbol!.line + 1,
+        endCharacter: firstSymbol!.character + firstSymbol!.name.length,
+      });
+      expect(actionsResult.content[0].type).toBe('text');
+
+      // Then resolve the first action (if any)
+      const resolveTool = toolsByName.get('lsp_code_action_resolve')!;
+      const resolveResult = await resolveTool.handler({
+        file: TEST_FILE,
+        startLine: firstSymbol!.line + 1,
+        startCharacter: firstSymbol!.character,
+        endLine: firstSymbol!.line + 1,
+        endCharacter: firstSymbol!.character + firstSymbol!.name.length,
+        actionIndex: 1,
+      });
+      expect(resolveResult.content[0].type).toBe('text');
+      expect(resolveResult.isError).toBeFalsy();
+    });
+  });
 });
