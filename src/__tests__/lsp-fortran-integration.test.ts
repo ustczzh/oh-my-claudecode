@@ -196,4 +196,60 @@ describe('LSP Fortran Integration - fortls on IO_DATA.F90', () => {
       expect(result.isError).toBeFalsy();
     });
   });
+
+  describe('lsp_prepare_rename', () => {
+    it('[API] should return rename range or null', async () => {
+      expect(firstSymbol).not.toBeNull();
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        const range = await client.prepareRename(
+          TEST_FILE,
+          firstSymbol!.line,
+          firstSymbol!.character,
+        );
+        // May be null if rename not supported at position
+        expect(range === null || (range && range.start !== undefined)).toBe(true);
+      });
+    });
+
+    it('[MCP] should return formatted rename check result', async () => {
+      expect(firstSymbol).not.toBeNull();
+      const tool = toolsByName.get('lsp_prepare_rename')!;
+      const result = await tool.handler({
+        file: TEST_FILE,
+        line: firstSymbol!.line + 1,
+        character: firstSymbol!.character,
+      });
+      expect(result.content[0].type).toBe('text');
+      expect(result.isError).toBeFalsy();
+    });
+  });
+
+  describe('lsp_code_actions', () => {
+    it('[API] should return actions array', async () => {
+      expect(firstSymbol).not.toBeNull();
+      await lspClientManager.runWithClientLease(TEST_FILE, async (client) => {
+        const range = {
+          start: { line: firstSymbol!.line, character: firstSymbol!.character },
+          end: { line: firstSymbol!.line, character: firstSymbol!.character + firstSymbol!.name.length },
+        };
+        const actions = await client.codeActions(TEST_FILE, range);
+        // May be null or empty array
+        expect(actions === null || Array.isArray(actions)).toBe(true);
+      });
+    });
+
+    it('[MCP] should return formatted action list', async () => {
+      expect(firstSymbol).not.toBeNull();
+      const tool = toolsByName.get('lsp_code_actions')!;
+      const result = await tool.handler({
+        file: TEST_FILE,
+        startLine: firstSymbol!.line + 1,
+        startCharacter: firstSymbol!.character,
+        endLine: firstSymbol!.line + 1,
+        endCharacter: firstSymbol!.character + firstSymbol!.name.length,
+      });
+      expect(result.content[0].type).toBe('text');
+      expect(result.isError).toBeFalsy();
+    });
+  });
 });
