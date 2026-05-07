@@ -2,10 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'path';
 import { lspClientManager, disconnectAll, getAllServers } from '../tools/lsp/index.js';
 import { lspTools } from '../tools/lsp-tools.js';
-
-const NSTC_ROOT = process.env.NSTC_PROJECT_ROOT
-  ?? path.resolve(__dirname, '../../../NSTC');
-const TEST_FILE = path.join(NSTC_ROOT, 'src/solver/io/IO_DATA.F90');
+import config from './fixtures/fortran-test.config.js';
 
 const toolsByName = new Map(lspTools.map(t => [t.name, t]));
 
